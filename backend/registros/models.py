@@ -38,6 +38,7 @@ class Ocorrencia(models.Model):
         ('trabalho_quente', 'Acompanhamento Trabalho a Quente'),
         ('treinamento', 'Treinamento'),
         ('caminhoes_combate', 'Caminhões de Combate'),
+        ('simulado', 'Simulado'),
     ]
 
     diario = models.ForeignKey(Diario, on_delete=models.CASCADE, related_name='ocorrencias')

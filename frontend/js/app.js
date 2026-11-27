@@ -75,10 +75,11 @@ const MODULOS = [
   { key:'emergencia', label:'Emergência', hint:'Ocorrências e APH' },
   { key:'avaliacao', label:'Avaliação', hint:'Espaço confinado / trab. a quente' },
   { key:'glp', label:'Batedor de GLP', hint:'Entrada / saída' },
-  { key:'fonte_radioativa', label:'Fonte Radioativa', hint:'Bloqueio / desbloqueio' },
+  { key:'fonte_radioativa', label:'Fonte Radioativa', hint:'Bloqueio / desbloqueio / monitoramento' },
   { key:'inspecao_mensal', label:'Inspeção Mensal', hint:'Cronograma mensal' },
   { key:'trabalho_quente', label:'Trab. a Quente', hint:'Acompanhamento' },
-  { key:'treinamento', label:'Treinamento', hint:'Registro de treinamento' },
+  { key:'treinamento', label:'Treinamento / DDS Diferenciado', hint:'Registro de treinamento' },
+  { key:'simulado', label:'Simulado', hint:'Exercício simulado' },
   { key:'caminhoes_combate', label:'Caminhões', hint:'ABT / AAR' }
 ];
 
@@ -307,6 +308,8 @@ function abrirModalModulo(key){
 
 modalConfirmar.addEventListener('click', async ()=>{
   if(!coletarDadosAtual) return;
+  if(modalConfirmar.disabled) return;
+  modalConfirmar.disabled = true;
   const dados = coletarDadosAtual();
   const modulo = moduloAtualKey;
   const arquivo = evidenciaArquivoAtual;
@@ -333,6 +336,8 @@ modalConfirmar.addEventListener('click', async ()=>{
     }
   }catch(err){
     showToast('Erro ao salvar: ' + err.message, true);
+  }finally{
+    modalConfirmar.disabled = false;
   }
 });
 
@@ -519,7 +524,6 @@ function montarModulo(key, c){
   }
 
   if(key === 'vtr'){
-    const checklist = wireChipGroup(c, 'vtrChecklist');
     const abastecimento = wireChipGroup(c, 'vtrAbastecimento', (valor)=>{
       const mostrar = valor === 'Sim';
       c.querySelector('#m-vtrLitrosWrap').style.display = mostrar ? 'block' : 'none';
@@ -529,7 +533,6 @@ function montarModulo(key, c){
     return ()=>({
       tag: c.querySelector('#m-fVtrTag').value,
       placa: c.querySelector('#m-fVtrPlaca').value,
-      checklist: checklist.get(),
       abastecimento: abastecimento.get(),
       litros: c.querySelector('#m-fVtrLitros').value,
       local: c.querySelector('#m-fVtrLocal').value,
@@ -615,9 +618,21 @@ function montarModulo(key, c){
   }
 
   if(key === 'inspecao_mensal'){
-    popularSelect(c.querySelector('#m-fInspecaoLocal'), OPCOES_INSPECAO_MENSAL);
+    popularSelect(c.querySelector('#m-fInspecaoTipo'), OPCOES_INSPECAO_MENSAL);
+    const area = c.querySelector('#m-fInspecaoArea');
+    const depto = c.querySelector('#m-fInspecaoDepartamento');
+    popularSelect(area, OPCOES_AREAS);
+    area.addEventListener('change', ()=>{
+      const lista = DEPARTAMENTOS_POR_AREA[area.value] || [];
+      depto.innerHTML = '<option value="">Selecione</option>';
+      popularSelect(depto, lista);
+      depto.disabled = lista.length === 0;
+    });
     return ()=>({
-      local: c.querySelector('#m-fInspecaoLocal').value,
+      tipoInspecao: c.querySelector('#m-fInspecaoTipo').value,
+      area: area.value,
+      departamento: depto.value,
+      localTexto: c.querySelector('#m-fInspecaoLocalTexto').value,
       inicio: c.querySelector('#m-fInspecaoInicio').value,
       termino: c.querySelector('#m-fInspecaoTermino').value,
       comentario: c.querySelector('#m-fInspecaoComentario').value
@@ -634,9 +649,40 @@ function montarModulo(key, c){
   }
 
   if(key === 'treinamento'){
+    const tipo = wireChipGroup(c, 'treinamentoTipo');
+    c.querySelector('.status-toggle[data-group="treinamentoTipo"] .chip').click();
     const ev = wireEvidencia(c, 'm-fTreinamentoEvidencia', 'm-fTreinamentoEvidenciaLabel');
     return ()=>({
+      tipo: tipo.get(),
       tema: c.querySelector('#m-fTreinamentoTema').value,
+      inicio: c.querySelector('#m-fTreinamentoInicio').value,
+      termino: c.querySelector('#m-fTreinamentoTermino').value,
+      evidenciaNome: ev.get()
+    });
+  }
+
+  if(key === 'simulado'){
+    popularSelect(c.querySelector('#m-fSimuladoArea'), OPCOES_AREAS);
+    const ini = c.querySelector('#m-fSimuladoInicio');
+    const fim = c.querySelector('#m-fSimuladoTermino');
+    const dur = c.querySelector('#m-fSimuladoDuracao');
+    const calcularDuracao = ()=>{
+      if(!ini.value || !fim.value){ dur.value = ''; return; }
+      const [h1, m1] = ini.value.split(':').map(Number);
+      const [h2, m2] = fim.value.split(':').map(Number);
+      let min = (h2 * 60 + m2) - (h1 * 60 + m1);
+      if(min < 0) min += 24 * 60; // passou da meia-noite
+      dur.value = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+    };
+    ini.addEventListener('input', calcularDuracao);
+    fim.addEventListener('input', calcularDuracao);
+    const ev = wireEvidencia(c, 'm-fSimuladoEvidencia', 'm-fSimuladoEvidenciaLabel');
+    return ()=>({
+      area: c.querySelector('#m-fSimuladoArea').value,
+      cenario: c.querySelector('#m-fSimuladoCenario').value,
+      inicio: ini.value,
+      termino: fim.value,
+      duracao: dur.value,
       evidenciaNome: ev.get()
     });
   }
@@ -653,6 +699,9 @@ function montarModulo(key, c){
     const combSlider = c.querySelector('#m-fCcComb');
     const combLabel = c.querySelector('#m-valCcComb');
     combSlider.addEventListener('input', ()=>{ combLabel.textContent = combSlider.value + '%'; });
+    const aarCombSlider = c.querySelector('#m-fCcAarComb');
+    const aarCombLabel = c.querySelector('#m-valCcAarComb');
+    aarCombSlider.addEventListener('input', ()=>{ aarCombLabel.textContent = aarCombSlider.value + '%'; });
 
     return ()=>({
       abt: abt.get(),
@@ -660,7 +709,8 @@ function montarModulo(key, c){
       agua: Number(aguaSlider.value),
       combustivel: Number(combSlider.value),
       aar: aar.get(),
-      aarDesc: c.querySelector('#m-fAarDesc').value
+      aarDesc: c.querySelector('#m-fAarDesc').value,
+      aarCombustivel: Number(aarCombSlider.value)
     });
   }
 
@@ -840,6 +890,14 @@ const CAMPO_LABELS = {
   aarDesc: 'Não conformidade (AAR)',
   agua: 'Nível da água',
   combustivel: 'Combustível',
+  tipo: 'Tipo',
+  tipoInspecao: 'Tipo de inspeção',
+  area: 'Área',
+  localTexto: 'Local',
+  cenario: 'Cenário',
+  duracao: 'Duração',
+  departamento: 'Departamento',
+  aarCombustivel: 'Combustível (AAR)',
 };
 
 function formatarValorCampo(v){
@@ -915,6 +973,7 @@ const PAINEL_MODULOS = [
   {key:'inspecao_mensal', rotulo:'Inspeção mensal', icone:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'},
   {key:'trabalho_quente', rotulo:'Trab. a quente', icone:'<path d="M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z"/>'},
   {key:'treinamento', rotulo:'Treinamento', icone:'<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"/>'},
+  {key:'simulado', rotulo:'Simulado', icone:'<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>'},
   {key:'caminhoes_combate', rotulo:'Caminhões', icone:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/>'}
 ];
 

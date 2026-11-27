@@ -78,13 +78,6 @@
       <span class="field-label">Placa</span>
       <input type="text" id="m-fVtrPlaca" placeholder="Ex.: ABC-1234">
     </div>
-    <div>
-      <span class="field-label">Checklist</span>
-      <div class="status-toggle" data-group="vtrChecklist" data-tones="ok,danger">
-        <button type="button" class="chip" data-value="Realizado">Realizado</button>
-        <button type="button" class="chip" data-value="Não Realizado">Não Realizado</button>
-      </div>
-    </div>
   </div>
   <div class="subsection">
     <div class="subsection-title">Abastecimento</div>
@@ -239,9 +232,10 @@
 </template>
 
 <template id="tpl-fonteRadioativa">
-  <div class="status-toggle" data-group="fonteAcao" data-tones="warn,ok">
+  <div class="status-toggle" data-group="fonteAcao" data-tones="danger,ok,warn">
     <button type="button" class="chip" data-value="Bloqueio">Bloqueio</button>
     <button type="button" class="chip" data-value="Desbloqueio">Desbloqueio</button>
+    <button type="button" class="chip" data-value="Monitoramento">Monitoramento</button>
   </div>
   <div class="grid3" style="margin-top:18px;">
     <div>
@@ -260,11 +254,26 @@
 </template>
 
 <template id="tpl-inspecaoMensal">
-  <div class="grid3">
+    <div class="grid2">
+    <div>
+      <span class="field-label">Tipo de inspeção</span>
+      <select id="m-fInspecaoTipo"><option value="">Selecione</option></select>
+    </div>
+    <div>
+      <span class="field-label">Área</span>
+      <select id="m-fInspecaoArea"><option value="">Selecione</option></select>
+    </div>
+    <div>
+      <span class="field-label">Departamento</span>
+      <select id="m-fInspecaoDepartamento" disabled><option value="">Selecione</option></select>
+    </div>
     <div>
       <span class="field-label">Local</span>
-      <select id="m-fInspecaoLocal"><option value="">Selecione</option></select>
+      <input type="text" id="m-fInspecaoLocalTexto" placeholder="Local da inspeção">
     </div>
+  </div>
+  <!-- DEPARTAMENTO entra aqui quando chegar a foto de referência -->
+  <div class="grid2" style="margin-top:18px;">
     <div>
       <span class="field-label">Início</span>
       <input type="time" id="m-fInspecaoInicio">
@@ -302,7 +311,14 @@
 </template>
 
 <template id="tpl-treinamento">
-  <div class="grid2">
+  <div>
+    <span class="field-label">Tipo</span>
+    <div class="status-toggle" data-group="treinamentoTipo" data-tones="ok,warn">
+      <button type="button" class="chip" data-value="Treinamento">Treinamento</button>
+      <button type="button" class="chip" data-value="DDS Diferenciado">DDS Diferenciado</button>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:18px;">
     <div>
       <span class="field-label">Tema</span>
       <input type="text" id="m-fTreinamentoTema" placeholder="Tema do treinamento">
@@ -314,6 +330,16 @@
         <span id="m-fTreinamentoEvidenciaLabel">Tirar foto ou anexar da galeria</span>
       </label>
       <input type="file" id="m-fTreinamentoEvidencia" accept="image/*" style="display:none;">
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:18px;">
+    <div>
+      <span class="field-label">Início</span>
+      <input type="time" id="m-fTreinamentoInicio">
+    </div>
+    <div>
+      <span class="field-label">Término</span>
+      <input type="time" id="m-fTreinamentoTermino">
     </div>
   </div>
 </template>
@@ -352,6 +378,47 @@
       <span class="field-label">Qual a não conformidade encontrada?</span>
       <textarea id="m-fAarDesc"></textarea>
     </div>
+    <div class="grid2" style="margin-top:18px;">
+      <div class="range-field">
+        <div class="rf-head"><span class="field-label" style="margin:0;">Combustível</span><b id="m-valCcAarComb">50%</b></div>
+        <input type="range" id="m-fCcAarComb" min="0" max="100" value="50">
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-simulado">
+  <div class="grid2">
+    <div>
+      <span class="field-label">Área</span>
+      <select id="m-fSimuladoArea"><option value="">Selecione</option></select>
+    </div>
+    <div>
+      <span class="field-label">Cenário</span>
+      <input type="text" id="m-fSimuladoCenario" placeholder="Descreva o cenário do simulado">
+    </div>
+  </div>
+  <div class="grid3" style="margin-top:18px;">
+    <div>
+      <span class="field-label">Horário de início</span>
+      <input type="time" id="m-fSimuladoInicio">
+    </div>
+    <div>
+      <span class="field-label">Horário de fim</span>
+      <input type="time" id="m-fSimuladoTermino">
+    </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fSimuladoDuracao" readonly placeholder="Automática">
+    </div>
+  </div>
+    <div style="margin-top:18px;">
+    <span class="field-label">Evidência</span>
+    <label class="upload-box" for="m-fSimuladoEvidencia">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3M12 3v12M7 8l5-5 5 5"/></svg>
+      <span id="m-fSimuladoEvidenciaLabel">Tirar foto ou anexar da galeria</span>
+    </label>
+    <input type="file" id="m-fSimuladoEvidencia" accept="image/*" style="display:none;">
   </div>
 </template>
 

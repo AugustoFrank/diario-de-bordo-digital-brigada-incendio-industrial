@@ -286,8 +286,8 @@ function abrirModalModulo(key){
     showToast('Este diário já foi finalizado.', true);
     return;
   }
-  if(diarioAtual.data !== hojeLocalISO()){
-    showToast('Finalize o diário pendente antes de adicionar novos registros.', true);
+  if(diarioAtual.expirado){
+    showToast('O turno deste diário já terminou. Finalize o diário pendente antes de adicionar novos registros.', true);
     return;
   }
   const meta = MODULOS.find(m => m.key === key);

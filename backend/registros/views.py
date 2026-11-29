@@ -11,6 +11,33 @@ import os
 
 from .models import Diario, Ocorrencia
 
+from datetime import datetime, time, timedelta
+
+TURNO_DIA_INICIO = time(7, 30)
+TURNO_NOITE_INICIO = time(19, 30)
+ENTRADA_ANTECIPADA_MIN = 90
+TOLERANCIA_FIM_MIN = 60
+
+def _em(dia, hora):
+    return timezone.make_aware(datetime.combine(dia, hora))
+
+def fim_do_turno(diario):
+    """Fim da janela do turno em que o diário foi aberto, já com tolerância."""
+    aberto = timezone.localtime(diario.criado_em)
+    dia = aberto.date()
+    antecip = timedelta(minutes=ENTRADA_ANTECIPADA_MIN)
+    inicio_dia = _em(dia, TURNO_DIA_INICIO) - antecip
+    inicio_noite = _em(dia, TURNO_NOITE_INICIO) - antecip
+    if inicio_dia <= aberto < inicio_noite:
+        fim = _em(dia, TURNO_NOITE_INICIO)
+    elif aberto >= inicio_noite:
+        fim = _em(dia + timedelta(days=1), TURNO_DIA_INICIO)
+    else:  # madrugada: turno da noite que começou ontem
+        fim = _em(dia, TURNO_DIA_INICIO)
+    return fim + timedelta(minutes=TOLERANCIA_FIM_MIN)
+
+def diario_expirado(diario):
+    return diario.finalizado_em is None and timezone.now() > fim_do_turno(diario)
 
 EXTENSOES_EVIDENCIA = {'.jpg', '.jpeg', '.png', '.webp'}
 TIPOS_EVIDENCIA = {'image/jpeg', 'image/png', 'image/webp'}
@@ -24,6 +51,7 @@ def diario_para_json(diario):
         'equipe': diario.equipe,
         'criado_em': diario.criado_em.isoformat(),
         'finalizado_em': diario.finalizado_em.isoformat() if diario.finalizado_em else None,
+        'expirado': diario_expirado(diario),
     }
 
 

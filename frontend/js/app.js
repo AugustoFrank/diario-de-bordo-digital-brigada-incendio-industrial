@@ -622,12 +622,13 @@ function montarModulo(key, c){
     const area = c.querySelector('#m-fInspecaoArea');
     const depto = c.querySelector('#m-fInspecaoDepartamento');
     popularSelect(area, OPCOES_AREAS);
-    area.addEventListener('change', ()=>{
+        area.addEventListener('change', ()=>{
       const lista = DEPARTAMENTOS_POR_AREA[area.value] || [];
       depto.innerHTML = '<option value="">Selecione</option>';
       popularSelect(depto, lista);
       depto.disabled = lista.length === 0;
     });
+    const ev = wireEvidencia(c, 'm-fInspecaoEvidencia', 'm-fInspecaoEvidenciaLabel');
     return ()=>({
       tipoInspecao: c.querySelector('#m-fInspecaoTipo').value,
       area: area.value,
@@ -635,7 +636,8 @@ function montarModulo(key, c){
       localTexto: c.querySelector('#m-fInspecaoLocalTexto').value,
       inicio: c.querySelector('#m-fInspecaoInicio').value,
       termino: c.querySelector('#m-fInspecaoTermino').value,
-      comentario: c.querySelector('#m-fInspecaoComentario').value
+      comentario: c.querySelector('#m-fInspecaoComentario').value,
+      evidenciaNome: ev.get()
     });
   }
 

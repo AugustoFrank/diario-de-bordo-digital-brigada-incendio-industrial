@@ -15,8 +15,8 @@ from datetime import datetime, time, timedelta
 
 TURNO_DIA_INICIO = time(7, 30)
 TURNO_NOITE_INICIO = time(19, 30)
-ENTRADA_ANTECIPADA_MIN = 90
-TOLERANCIA_FIM_MIN = 60
+ENTRADA_ANTECIPADA_MIN = 0
+TOLERANCIA_FIM_MIN = 0
 
 def _em(dia, hora):
     return timezone.make_aware(datetime.combine(dia, hora))
@@ -95,10 +95,10 @@ def diario_atual(request):
     )
 
     if diario_aberto:
-        if trocar_equipe and diario_aberto.equipe != equipe and diario_aberto.data == hoje:
+        pendente = diario_expirado(diario_aberto)
+        if trocar_equipe and diario_aberto.equipe != equipe and not pendente:
             diario_aberto.equipe = equipe
             diario_aberto.save(update_fields=['equipe'])
-        pendente = diario_aberto.data < hoje
         return JsonResponse({
             'diario': diario_para_json(diario_aberto),
             'pendente': pendente,

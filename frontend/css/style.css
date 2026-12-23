@@ -2188,3 +2188,28 @@ tbody tr:hover {
 #historicoBody td:nth-child(4){text-align:center;white-space:nowrap}
 #historicoBody td:nth-child(5),#historicoBody td:nth-child(7),#historicoBody td:nth-child(8){text-align:center}
 #historicoBody td:nth-child(7),#historicoBody td:nth-child(8){padding:6px}
+
+/* Historico final */
+#view-historico .table-wrap{overflow-x:hidden}
+#view-historico table{table-layout:fixed;width:100%;border-collapse:collapse}
+#view-historico thead th{white-space:normal;overflow-wrap:anywhere;line-height:1.2;font-size:10.5px;padding:8px 6px;vertical-align:bottom;text-align:left}
+#view-historico thead th:nth-child(1){width:80px}
+#view-historico thead th:nth-child(2){width:24%}
+#view-historico thead th:nth-child(3){width:92px}
+#view-historico thead th:nth-child(4){width:64px;text-align:center}
+#view-historico thead th:nth-child(5){width:56px;text-align:center}
+#view-historico thead th:nth-child(7),#view-historico thead th:nth-child(8){width:42px}
+#historicoBody td{white-space:normal;overflow-wrap:anywhere;vertical-align:middle;font-size:12px;padding:8px 6px}
+#historicoBody td:nth-child(1){white-space:nowrap}
+#historicoBody td:nth-child(3){white-space:nowrap}
+#historicoBody td:nth-child(4),#historicoBody td:nth-child(5){text-align:center;white-space:nowrap}
+#historicoBody td:nth-child(7),#historicoBody td:nth-child(8){text-align:center;padding:4px}
+#historicoBody .badge{display:inline-block;margin-left:6px;font-size:10px;padding:1px 6px;vertical-align:middle;white-space:nowrap}
+
+/* Historico: atividades */
+#view-historico thead th:nth-child(6){padding-left:28px}
+#historicoBody td:nth-child(6){padding-left:28px}
+
+/* Historico: colunas 4 e 5 */
+#view-historico thead th:nth-child(4){width:88px;white-space:nowrap}
+#view-historico thead th:nth-child(5){width:78px;white-space:nowrap}

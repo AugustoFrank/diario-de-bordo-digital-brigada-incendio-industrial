@@ -126,12 +126,12 @@ function preSelecionarEquipe(){
 }
 
 // ===== FETCH HELPERS =====
-async function apiGet(path){
+let apiGet = async function(path){
   const res = await fetch(API_BASE + path);
   if(!res.ok) throw new Error('Erro na API: ' + res.status);
   return res.json();
 }
-async function apiPost(path, body){
+let apiPost = async function(path, body){
   const res = await fetch(API_BASE + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -144,7 +144,7 @@ async function apiPost(path, body){
   return res.json();
 }
 
-async function apiPostForm(path, formData){
+let apiPostForm = async function(path, formData){
   const res = await fetch(API_BASE + path, {
     method: 'POST',
     body: formData
@@ -1474,3 +1474,35 @@ function esconderCarregando(){
   const el = document.getElementById('carregandoOverlay');
   if(el) el.remove();
 }
+// ===== CARREGAMENTO GLOBAL =====
+function mostrarCarregando(texto = 'Carregando...'){
+  if(document.getElementById('carregandoOverlay')) return;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="carregandoOverlay" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);color:#fff;font-weight:600;">
+      <div style="width:42px;height:42px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;animation:carregandoGiro .8s linear infinite;"></div>
+      <span>${painelEsc(texto)}</span>
+      <style>@keyframes carregandoGiro{to{transform:rotate(360deg)}}</style>
+    </div>`);
+}
+function esconderCarregando(){
+  const el = document.getElementById('carregandoOverlay');
+  if(el) el.remove();
+}
+let _reqPendentes = 0, _reqTimer = null;
+function _reqInicio(){
+  _reqPendentes++;
+  if(_reqPendentes === 1) _reqTimer = setTimeout(()=>mostrarCarregando('Carregando...'), 400);
+}
+function _reqFim(){
+  _reqPendentes = Math.max(0, _reqPendentes - 1);
+  if(_reqPendentes === 0){
+    clearTimeout(_reqTimer); _reqTimer = null;
+    esconderCarregando();
+  }
+}
+const _apiGetBase = apiGet;
+apiGet = async (path)=>{ _reqInicio(); try{ return await _apiGetBase(path); } finally { _reqFim(); } };
+const _apiPostBase = apiPost;
+apiPost = async (path, corpo)=>{ _reqInicio(); try{ return await _apiPostBase(path, corpo); } finally { _reqFim(); } };
+const _apiPostFormBase = apiPostForm;
+apiPostForm = async (path, form)=>{ _reqInicio(); try{ return await _apiPostFormBase(path, form); } finally { _reqFim(); } };

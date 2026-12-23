@@ -1083,7 +1083,7 @@ function renderHistorico(){
   const diariosExibidos = [];
   listaFiltrada.forEach(d=>{
     diariosExibidos.push({ d, comoDupla: false });
-    if(ehGestao && d.dupla) diariosExibidos.push({ d, comoDupla: true });
+
   });
   diariosExibidos.forEach(({ d, comoDupla })=>{
     const totalColetivo = (d.rondas_dia !== undefined) ? d.rondas_dia : rondasColetivasDoDia(d.data);
@@ -1094,7 +1094,7 @@ function renderHistorico(){
     body.insertAdjacentHTML('beforeend', `
       <tr>
         <td>${formatDateBR(d.data)}</td>
-        <td>${painelEsc(nomeBonito(nomeExibido))}${emDupla ? (ehGestao ? ' <span class="badge badge-ok">Em dupla: ' + painelEsc(nomeBonito(comoDupla ? d.nome : d.dupla)) + '</span>' : ' <span class="badge badge-ok">Em dupla</span>') : ''}</td>
+        <td>${painelEsc(nomeBonito(nomeExibido))}${emDupla ? (ehGestao ? ' <span class="badge badge-ok">Em dupla</span>' : ' <span class="badge badge-ok">Em dupla</span>') : ''}</td>
         <td>${painelEsc(d.equipe)}</td>
         <td style="text-align:center">${somarDuracao(d.ocorrencias.map(o => (o.dados || {}).duracao))}</td>
         <td>${bombasComAtencaoDoDiario(d)}</td>
@@ -1188,10 +1188,16 @@ function renderDetalheOcorrencias(diario){
   if(!diario.ocorrencias.length){
     return '<p class="detail-empty">Nenhum módulo registrado neste diário.</p>';
   }
+  const resumoDupla = diario.dupla
+    ? '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border-radius:12px;background:rgba(229,83,61,.12);border:1px solid rgba(229,83,61,.45);border-left:4px solid #e5533d;font-size:14px;"><span style="text-transform:uppercase;letter-spacing:.06em;font-size:11px;font-weight:700;opacity:.7;">Em dupla com</span><b style="font-size:15px;">' + painelEsc(nomeBonito(diario.dupla)) + '</b><span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:999px;background:#e5533d;color:#fff;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px;">Duração total ' + somarDuracao(diario.ocorrencias.map(o => (o.dados || {}).duracao)) + '</span></div>'
+    : '';
 
   const cards = diario.ocorrencias.map(o=>{
     const linhas = [];
-    Object.entries(o.dados).forEach(([k, v])=>{
+    const ORDEM_CAMPOS = ['inicio','chegada','termino','saida','duracao'];
+    Object.entries(o.dados)
+      .sort(([a],[b])=>{ const ia=ORDEM_CAMPOS.indexOf(a), ib=ORDEM_CAMPOS.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib); })
+      .forEach(([k, v])=>{
       if(k === 'evidenciaNome' && o.evidencia_url) return;
       if(k === 'bombas'){
         const texto = bombasAlteradasTexto(v);
@@ -1214,7 +1220,7 @@ function renderDetalheOcorrencias(diario){
     }
     return '<div class="detail-mod"><h4>' + painelEsc(o.modulo_label) + ' · ' + formatarHoraCurta(o.criado_em) + '</h4>' + (linhas.join('') || '<div class="dm-row">—</div>') + '</div>';
   }).join('');
-  return '<div class="detail-grid">' + cards + '</div>';
+  return resumoDupla + '<div class="detail-grid">' + cards + '</div>';
 }
 
 async function excluirDiarioHistorico(id){
@@ -1558,3 +1564,32 @@ const _apiPostBase = apiPost;
 apiPost = async (path, corpo)=>{ _reqInicio(); try{ return await _apiPostBase(path, corpo); } finally { _reqFim(); } };
 const _apiPostFormBase = apiPostForm;
 apiPostForm = async (path, form)=>{ _reqInicio(); try{ return await _apiPostFormBase(path, form); } finally { _reqFim(); } };
+function mostrarCarregandoAnimada(){}
+function mostrarCarregando(texto = 'Carregando...'){
+  if(document.getElementById('carregandoOverlay')) return;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="carregandoOverlay" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:rgba(10,10,10,.72);backdrop-filter:blur(6px);color:#fff;">
+      <style>
+        @keyframes dbGiro{to{transform:rotate(360deg)}}
+        @keyframes dbPulso{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+        @keyframes dbBarra{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+        @keyframes dbPonto{0%,80%,100%{opacity:.25}40%{opacity:1}}
+      </style>
+      <div style="position:relative;width:86px;height:86px;display:flex;align-items:center;justify-content:center;">
+        <div style="position:absolute;inset:0;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:#e5533d;border-right-color:#e5533d;animation:dbGiro 1s cubic-bezier(.4,.1,.3,1) infinite;"></div>
+        <div style="position:absolute;inset:12px;border-radius:50%;border:2px solid rgba(255,255,255,.08);border-bottom-color:rgba(255,255,255,.5);animation:dbGiro 1.6s linear infinite reverse;"></div>
+        <div style="width:40px;height:40px;border-radius:10px;background:#e5533d;display:flex;align-items:center;justify-content:center;font-weight:800;animation:dbPulso 1.8s ease-in-out infinite;">DB</div>
+      </div>
+      <div style="font-weight:600;font-size:15px;display:flex;align-items:center;">
+        <span>${painelEsc(texto)}</span>
+        <span style="display:inline-flex;gap:3px;margin-left:6px;">
+          <i style="width:4px;height:4px;border-radius:50%;background:#fff;animation:dbPonto 1.2s infinite;"></i>
+          <i style="width:4px;height:4px;border-radius:50%;background:#fff;animation:dbPonto 1.2s .2s infinite;"></i>
+          <i style="width:4px;height:4px;border-radius:50%;background:#fff;animation:dbPonto 1.2s .4s infinite;"></i>
+        </span>
+      </div>
+      <div style="width:180px;height:3px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.12);">
+        <div style="width:40%;height:100%;border-radius:3px;background:linear-gradient(90deg,transparent,#e5533d,transparent);animation:dbBarra 1.4s ease-in-out infinite;"></div>
+      </div>
+    </div>`);
+}

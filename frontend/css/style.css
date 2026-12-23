@@ -2175,3 +2175,16 @@ tbody tr:hover {
     flex: 1 0 68px;
   }
 }
+/* Historico: colunas equilibradas */
+#view-historico table{table-layout:fixed;width:100%}
+#view-historico thead th:nth-child(1){width:78px}
+#view-historico thead th:nth-child(2){width:26%}
+#view-historico thead th:nth-child(3){width:72px}
+#view-historico thead th:nth-child(4){width:80px}
+#view-historico thead th:nth-child(5){width:52px}
+#view-historico thead th:nth-child(7),#view-historico thead th:nth-child(8){width:48px}
+#historicoBody td{white-space:normal;overflow-wrap:anywhere}
+#historicoBody td:nth-child(1){white-space:nowrap}
+#historicoBody td:nth-child(4){text-align:center;white-space:nowrap}
+#historicoBody td:nth-child(5),#historicoBody td:nth-child(7),#historicoBody td:nth-child(8){text-align:center}
+#historicoBody td:nth-child(7),#historicoBody td:nth-child(8){padding:6px}

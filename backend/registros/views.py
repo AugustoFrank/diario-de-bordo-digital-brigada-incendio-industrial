@@ -96,6 +96,10 @@ def diario_atual(request):
 
     if diario_aberto:
         pendente = diario_expirado(diario_aberto)
+        if pendente and not diario_aberto.ocorrencias.exists():
+            diario_aberto.delete()
+            novo = Diario.objects.create(data=hoje, nome=nome, equipe=equipe, turno=turno)
+            return JsonResponse({'diario': diario_para_json(novo), 'pendente': False})
         campos = []
         if trocar_equipe and diario_aberto.equipe != equipe and not pendente:
             diario_aberto.equipe = equipe

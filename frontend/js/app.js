@@ -369,6 +369,15 @@ modalConfirmar.addEventListener('click', async (e)=>{
     modalConfirmar.disabled = false;
     return;
   }
+  const horasObrig = [];
+  if('inicio' in dados) horasObrig.push(dados.inicio);
+  if('termino' in dados) horasObrig.push(dados.termino);
+  if('saida' in dados) horasObrig.push(dados.saida);
+  if(horasObrig.some(v => !v)){
+    marcarCamposVazios();
+    avisarHorario();
+    return;
+  }
   modalConfirmar.disabled = true;
   const modulo = moduloAtualKey;
   modalConfirmar.disabled = true;
@@ -1030,6 +1039,29 @@ function atividadesDoDiario(diario){
 ['historicoFiltroData','historicoFiltroNome'].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener('input', renderHistorico); });
  document.getElementById('historicoLimparFiltros').addEventListener('click', ()=>{ document.getElementById('historicoFiltroData').value=''; document.getElementById('historicoFiltroNome').value=''; renderHistorico(); });
 if(!ehGestao){ const campoNome = document.getElementById('historicoFiltroNome'); if(campoNome) campoNome.closest('div').style.display = 'none'; }
+
+function marcarCamposVazios(){
+  document.querySelectorAll('#moduloModalCorpo input[type="time"]').forEach(el=>{
+    if(!el.value){
+      el.style.border = '2px solid #e5484d';
+      el.style.outline = 'none';
+      el.addEventListener('input', ()=>{ el.style.border = ''; }, { once: true });
+    }
+  });
+}
+
+function avisarHorario(){
+  if(document.getElementById('avisoHorario')) return;
+  document.body.insertAdjacentHTML('beforeend', ` 
+    <div id="avisoHorario" style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);">
+      <div class="card" style="width:min(400px,90vw);margin:0;text-align:center;">
+        <div style="font-size:40px;line-height:1;margin-bottom:10px;">⏰</div>
+        <h2 style="margin:0 0 8px;">Faltam horários</h2>
+        <p class="card-sub" style="margin:0 0 18px;">Preencha o <b>início</b> e o <b>término</b> do módulo antes de confirmar.</p>
+        <button type="button" class="btn btn-primary" onclick="document.getElementById('avisoHorario').remove()">Entendi</button>
+      </div>
+    </div>`);
+}
 
 function renderHistorico(){
   const body = document.getElementById('historicoBody');

@@ -65,11 +65,17 @@ const STAFF = [
   { nome: "MARCOS AURELIO PEREIRA DA SILVA", empresa: "ESTRUTURA", funcao: "Bombeiro Civil Condutor" },
   { nome: "RENAN JONATAS SENA BALDEZ", empresa: "ESTRUTURA", funcao: "Bombeiro Civil Condutor" },
   { nome: "WANDERLEY BRITO DA SILVA", empresa: "ESTRUTURA", funcao: "Bombeiro Civil Condutor" }
-];
+,
+{ nome: "ANA CAROLINA SOUZA", empresa: "GESTÃO", funcao: "Gestão" },
+{ nome: "LIVIA MATOS", empresa: "GESTÃO", funcao: "Gestão" },
+{ nome: "MAILSON SOUZA", empresa: "GESTÃO", funcao: "Gestão" },
+{ nome: "FABRICIO FRANCISCO CARNEIRO CONCEIÇÃO", empresa: "GESTÃO", funcao: "Gestão" },
+{ nome: "ANDREA MOITA", empresa: "GESTÃO", funcao: "Gestão" }];
 
 // Times operacionais selecionáveis no campo "Nome da equipe" do diário.
 // ADM fica de fora — é suporte/gestão, não uma equipe de campo.
 const EQUIPES = ["ADM", "ALPHA", "BRAVO", "CHARLIE", "DELTA", "ESTRUTURA"];
+const EQUIPE_GESTAO = "GESTÃO"; // aparece no login, mas não é equipe de campo (não abre diário)
 
 function nomeParaLabel(nomeCompleto){
   return nomeCompleto
@@ -80,7 +86,7 @@ function nomeParaLabel(nomeCompleto){
 }
 
 function popularSelectEquipes(selectEl){
-  const empresas = [...new Set(STAFF.map(p => p.empresa))];
+  const empresas = [...new Set([...STAFF.map(p => p.empresa), EQUIPE_GESTAO])];
   empresas.forEach(emp => {
     const opt = document.createElement('option');
     opt.value = emp;
@@ -90,7 +96,7 @@ function popularSelectEquipes(selectEl){
 }
 
 function popularSelectBombeirosPorEmpresa(selectEl, empresa){
-  selectEl.innerHTML = '<option value="" disabled selected>Selecione o bombeiro</option>';
+  selectEl.innerHTML = '<option value="" disabled selected>Selecione o colaborador</option>';
   STAFF.filter(p => p.empresa === empresa).forEach(p => {
     const opt = document.createElement('option');
     opt.value = p.nome;

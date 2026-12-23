@@ -11,6 +11,12 @@ class Diario(models.Model):
     equipe = models.CharField(max_length=50)
     criado_em = models.DateTimeField(auto_now_add=True)
     finalizado_em = models.DateTimeField(null=True, blank=True)
+    turno = models.CharField(
+        max_length=10,
+        choices=[('diurno', 'Diurno'), ('noturno', 'Noturno')],
+        blank=True,
+    )
+    dupla = models.CharField(max_length=120, blank=True)
 
     class Meta:
         ordering = ['-data', '-criado_em']
@@ -34,7 +40,7 @@ class Ocorrencia(models.Model):
         ('avaliacao', 'Avaliação'),
         ('glp', 'Batedor de GLP'),
         ('fonte_radioativa', 'Fonte Radioativa'),
-        ('inspecao_mensal', 'Inspeção Mensal'),
+        ('inspecao_mensal', 'Inspeção'),
         ('trabalho_quente', 'Acompanhamento Trabalho a Quente'),
         ('treinamento', 'Treinamento'),
         ('caminhoes_combate', 'Caminhões de Combate'),
@@ -45,6 +51,7 @@ class Ocorrencia(models.Model):
     modulo = models.CharField(max_length=30, choices=MODULO_CHOICES)
     dados = models.JSONField()
     evidencia = models.FileField(upload_to='evidencias/%Y/%m/', null=True, blank=True)
+    evidencia_depois = models.FileField(upload_to='evidencias/%Y/%m/', null=True, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:

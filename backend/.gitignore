@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 media/
 *.sqlite3
+
+*.bak*
+fake_ids.json

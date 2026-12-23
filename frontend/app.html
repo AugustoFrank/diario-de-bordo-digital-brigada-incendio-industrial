@@ -12,6 +12,26 @@
   })();
 </script>
 </head>
+<div id="modalDupla" style="position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);">
+  <div class="card" style="width:min(440px,92vw);margin:0;">
+    <h2>Finalizar diário</h2>
+    <p class="card-sub">Trabalhou em dupla neste diário?</p>
+    <div class="status-toggle" data-tones="ok,ok">
+      <button type="button" class="chip selected" id="duplaNao">Não</button>
+      <button type="button" class="chip" id="duplaSim">Sim</button>
+    </div>
+    <div id="duplaSelectWrap" style="display:none;margin-top:14px;">
+      <span class="field-label">Equipe</span>
+      <select id="duplaEquipeSelect" style="margin-bottom:10px;"></select>
+      <span class="field-label">Com quem?</span>
+      <select id="duplaSelect"></select>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+      <button type="button" class="btn" id="duplaCancelar">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="duplaConfirmar">Finalizar diário</button>
+    </div>
+  </div>
+</div>
 <body>
 
   <!-- ===== MODAL GENÉRICO DE MÓDULO ===== -->
@@ -44,6 +64,21 @@
       <input type="file" id="m-fDdsEvidencia" accept="image/*" style="display:none;">
     </div>
   </div>
+
+  <div class="grid3" style="margin-top:18px;">
+    <div>
+      <span class="field-label">Início</span>
+      <input type="time" id="m-fDdsInicio">
+    </div>
+    <div>
+      <span class="field-label">Término</span>
+      <input type="time" id="m-fDdsTermino">
+    </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fDdsDuracao" readonly placeholder="--:--">
+    </div>
+  </div>
 </template>
 
 <template id="tpl-ronda">
@@ -64,6 +99,21 @@
     <div>
       <span class="field-label">Comentário</span>
       <textarea id="m-fComentarioRonda" placeholder="Uma breve descrição da ronda realizada"></textarea>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:18px;">
+    <div>
+      <span class="field-label">Início</span>
+      <input type="time" id="m-fRondaInicio">
+    </div>
+    <div>
+      <span class="field-label">Término</span>
+      <input type="time" id="m-fRondaTermino">
+    </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fRondaDuracao" readonly placeholder="--:--">
     </div>
   </div>
 </template>
@@ -107,6 +157,21 @@
     </label>
     <input type="file" id="m-fVtrEvidencia" accept="image/*" style="display:none;">
   </div>
+
+  <div class="grid3" style="margin-top:18px;">
+    <div>
+      <span class="field-label">Início</span>
+      <input type="time" id="m-fVtrInicio">
+    </div>
+    <div>
+      <span class="field-label">Término</span>
+      <input type="time" id="m-fVtrTermino">
+    </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fVtrDuracao" readonly placeholder="--:--">
+    </div>
+  </div>
 </template>
 
 <template id="tpl-emergencia">
@@ -118,6 +183,10 @@
     <div>
       <span class="field-label">Horário de saída</span>
       <input type="time" id="m-fEmerSaida">
+    </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fEmerDuracao" readonly placeholder="--:--">
     </div>
     <div>
       <span class="field-label">Local do ocorrido</span>
@@ -184,6 +253,27 @@
     <span class="field-label">Comentário</span>
     <textarea id="m-fEmerComentario" placeholder="Uma breve descrição da emergência registrada"></textarea>
   </div>
+  <div class="subsection" id="m-emerEventoFotosWrap" style="display:none;">
+    <div class="subsection-title">Fotos do evento ambiental</div>
+    <div class="grid2">
+      <div>
+        <span class="field-label">Foto antes</span>
+        <label class="upload-box" for="m-fEmerEventoAntes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3M12 3v12M7 8l5-5 5 5"/></svg>
+          <span id="m-fEmerEventoAntesLabel">Tirar foto ou anexar da galeria</span>
+        </label>
+        <input type="file" id="m-fEmerEventoAntes" accept="image/*" style="display:none;">
+      </div>
+      <div>
+        <span class="field-label">Foto depois</span>
+        <label class="upload-box" for="m-fEmerEventoDepois">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3M12 3v12M7 8l5-5 5 5"/></svg>
+          <span id="m-fEmerEventoDepoisLabel">Tirar foto ou anexar da galeria</span>
+        </label>
+        <input type="file" id="m-fEmerEventoDepois" accept="image/*" style="display:none;">
+      </div>
+    </div>
+  </div>
 </template>
 
 <template id="tpl-avaliacao">
@@ -208,6 +298,21 @@
     <span class="field-label">Qual alteração encontrada?</span>
     <textarea id="m-fAvaliacaoDesc"></textarea>
   </div>
+
+  <div class="grid3" style="margin-top:18px;">
+    <div>
+      <span class="field-label">Início</span>
+      <input type="time" id="m-fAvaliacaoInicio">
+    </div>
+    <div>
+      <span class="field-label">Término</span>
+      <input type="time" id="m-fAvaliacaoTermino">
+    </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fAvaliacaoDuracao" readonly placeholder="--:--">
+    </div>
+  </div>
 </template>
 
 <template id="tpl-glp">
@@ -228,6 +333,10 @@
       <span class="field-label">Término</span>
       <input type="time" id="m-fGlpTermino">
     </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fGlpDuracao" readonly placeholder="--:--">
+    </div>
   </div>
 </template>
 
@@ -243,8 +352,16 @@
       <input type="text" id="m-fFonteTag">
     </div>
     <div>
-      <span class="field-label">Horário</span>
-      <input type="time" id="m-fFonteHorario">
+      <span class="field-label">Início</span>
+      <input type="time" id="m-fFonteInicio">
+    </div>
+    <div>
+      <span class="field-label">Término</span>
+      <input type="time" id="m-fFonteTermino">
+    </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fFonteDuracao" readonly placeholder="--:--">
     </div>
     <div>
       <span class="field-label">Local da fonte</span>
@@ -282,12 +399,12 @@
       <span class="field-label">Término</span>
       <input type="time" id="m-fInspecaoTermino">
     </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fInspecaoDuracao" readonly placeholder="--:--">
+    </div>
   </div>
   <div style="margin-top:18px;">
-    <span class="field-label">Comentário</span>
-    <textarea id="m-fInspecaoComentario" placeholder="Uma breve descrição da inspeção realizada, se achar necessário"></textarea>
-  </div>
-    <div style="margin-top:18px;">
     <span class="field-label">Comentário</span>
     <textarea id="m-fInspecaoComentario" placeholder="Uma breve descrição da inspeção realizada, se achar necessário"></textarea>
   </div>
@@ -299,6 +416,14 @@
     </label>
     <input type="file" id="m-fInspecaoEvidencia" accept="image/*" style="display:none;">
   </div>
+  <div style="margin-top:18px;display:none;" id="m-inspecaoDepoisWrap">
+    <span class="field-label">Evidência (depois)</span>
+    <label class="upload-box" for="m-fInspecaoEvidenciaDepois">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3M12 3v12M7 8l5-5 5 5"/></svg>
+      <span id="m-fInspecaoEvidenciaDepoisLabel">Tirar foto ou anexar da galeria</span>
+    </label>
+    <input type="file" id="m-fInspecaoEvidenciaDepois" accept="image/*" style="display:none;">
+  </div>  
 </template>
 
 <template id="tpl-trabalhoQuente">
@@ -319,6 +444,10 @@
       <span class="field-label">Término</span>
       <input type="time" id="m-fTaqTermino">
     </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fTaqDuracao" readonly placeholder="--:--">
+    </div>
   </div>
 </template>
 
@@ -335,14 +464,14 @@
       <span class="field-label">Tema</span>
       <input type="text" id="m-fTreinamentoTema" placeholder="Tema do treinamento">
     </div>
-    <div>
-      <span class="field-label">Evidência</span>
-      <label class="upload-box" for="m-fTreinamentoEvidencia">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3M12 3v12M7 8l5-5 5 5"/></svg>
-        <span id="m-fTreinamentoEvidenciaLabel">Tirar foto ou anexar da galeria</span>
-      </label>
-      <input type="file" id="m-fTreinamentoEvidencia" accept="image/*" style="display:none;">
-    </div>
+  <div style="margin-top:18px;">
+    <span class="field-label">Evidência</span>
+    <label class="upload-box" for="m-fTreinamentoEvidencia">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3M12 3v12M7 8l5-5 5 5"/></svg>
+      <span id="m-fTreinamentoEvidenciaLabel">Tirar foto ou anexar da galeria</span>
+    </label>
+    <input type="file" id="m-fTreinamentoEvidencia" accept="image/*" style="display:none;">
+  </div>
   </div>
   <div class="grid2" style="margin-top:18px;">
     <div>
@@ -353,10 +482,29 @@
       <span class="field-label">Término</span>
       <input type="time" id="m-fTreinamentoTermino">
     </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fTreinamentoDuracao" readonly placeholder="--:--">
+    </div>
   </div>
 </template>
 
 <template id="tpl-caminhoesCombate">
+  <div class="grid3" style="margin-top:18px;">
+    <div>
+      <span class="field-label">Início</span>
+      <input type="time" id="m-fCaminhoesInicio">
+    </div>
+    <div>
+      <span class="field-label">Término</span>
+      <input type="time" id="m-fCaminhoesTermino">
+    </div>
+    <div>
+      <span class="field-label">Duração</span>
+      <input type="text" id="m-fCaminhoesDuracao" readonly placeholder="--:--">
+    </div>
+  </div>
+
   <div class="subsection" style="margin-top:0;padding-top:0;border-top:none;">
     <div class="subsection-title">ABT</div>
     <div class="status-toggle" data-group="abtStatus" data-tones="ok,danger">
@@ -473,7 +621,7 @@
         <div class="avatar" id="avatarInitials">--</div>
         <div class="who">
           <b id="userName">—</b>
-          <span>Bombeiro em turno</span>
+          <span>Colaborador em turno</span>
         </div>
       </div>
       <a class="logout-link" id="logoutBtn">Sair do sistema</a>
@@ -586,13 +734,21 @@
             <div class="readonly-box" id="turnoData">—</div>
           </div>
           <div>
-            <span class="field-label">Bombeiro</span>
+            <span class="field-label">Colaborador</span>
             <div class="readonly-box" id="turnoNome">—</div>
           </div>
           <div>
             <span class="field-label">Equipe</span>
             <select id="turnoEquipe" required>
               <option value="" disabled selected>Selecione</option>
+            </select>
+          </div>
+          <div>
+            <span class="field-label">Turno</span>
+            <select id="turnoPeriodo" required>
+              <option value="" disabled selected>Selecione</option>
+              <option value="diurno">Diurno</option>
+              <option value="noturno">Noturno</option>
             </select>
           </div>
         </div>
@@ -625,7 +781,7 @@
           <table>
             <thead>
               <tr>
-                <th>Data</th><th>Bombeiro</th><th>Equipe</th><th>Rondas</th><th>R.T.I médio</th><th>Bombas c/ atenção</th><th>Atividades</th><th></th><th></th>
+                <th>Data</th><th>Colaborador</th><th>Equipe</th><th>Rondas</th><th>R.T.I médio</th><th>Bombas c/ atenção</th><th>Atividades</th><th></th><th></th>
               </tr>
             </thead>
             <tbody id="historicoBody"></tbody>

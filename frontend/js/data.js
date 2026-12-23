@@ -15,9 +15,16 @@ const OPCOES_DANOS_MATERIAIS = ["Veículos","VEIM","Queda de Objeto"];
 const OPCOES_INSPECAO_MENSAL = [
   "Áreas remotas","Caixas de mangueiras","F500","Fire alarm","Fire pro","Fm200",
   "Hidrantes","Fontes radioativa","Novec 1230","Risco ambiental","Risco de explosão",
-  "Riscos e perdas","Sinalização de emergência","Sistemas de bombas","Sprinklers",
-  "Válvulas divisionais","Válvulas do sistemas de bombas"
+  "Riscos e perdas","Ronda diária de extintores","Sinalização de emergência",
+  "Sistemas de bombas","Sprinklers","Válvulas divisionais","Válvulas do sistemas de bombas"
 ];
+
+const TIPOS_INSPECAO_ANTES_DEPOIS = [
+  "Caixas de mangueiras",
+  "Sinalização de emergência",
+  "Ronda diária de extintores"
+];
+
 const OPCOES_AREAS = ["Refinaria", "Redução", "Porto", "ARB's", "PAE"];
 const DEPARTAMENTOS_POR_AREA = {
   "ARB's": ['LAGO 1','LAGO 2','LAGO 3','LAGO 4','LAGO 5','LAGO 6','LAGO 7','LAGO 8','LAGO 9','LAGO 10','LAGO 11'],

@@ -10,7 +10,13 @@ if(!usuario){
 }
 const usuarioLabel = sessionStorage.getItem('db_usuario_label') || usuario;
 const usuarioEmpresa = sessionStorage.getItem('db_usuario_empresa') || '';
-const usuarioFuncao = sessionStorage.getItem('db_usuario_funcao') || 'Bombeiro em turno';
+const usuarioFuncao = sessionStorage.getItem('db_usuario_funcao') || 'Colaborador em turno';
+// ===== PERMISSÕES POR EQUIPE =====
+const ehGestao = (usuarioEmpresa || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase() === 'GESTAO';
+const VIEWS_PERMITIDAS = ehGestao ? ['painel', 'historico'] : ['novo', 'historico'];
+document.querySelectorAll('.nav-item[data-view]').forEach(b=>{
+  if(!VIEWS_PERMITIDAS.includes(b.dataset.view)) b.style.display = 'none';
+}); 
 
 document.getElementById('userName').textContent = usuarioLabel || '—';
 document.querySelector('.user-chip .who span').textContent = usuarioFuncao;
@@ -76,7 +82,7 @@ const MODULOS = [
   { key:'avaliacao', label:'Avaliação', hint:'Espaço confinado / trab. a quente' },
   { key:'glp', label:'Batedor de GLP', hint:'Entrada / saída' },
   { key:'fonte_radioativa', label:'Fonte Radioativa', hint:'Bloqueio / desbloqueio / monitoramento' },
-  { key:'inspecao_mensal', label:'Inspeção Mensal', hint:'Cronograma mensal' },
+  { key:'inspecao_mensal', label:'Inspeção', hint:'Cronograma de inspeções' },
   { key:'trabalho_quente', label:'Trab. a Quente', hint:'Acompanhamento' },
   { key:'treinamento', label:'Treinamento / DDS Diferenciado', hint:'Registro de treinamento' },
   { key:'simulado', label:'Simulado', hint:'Exercício simulado' },
@@ -98,7 +104,11 @@ let diarioAtual = null;   // { id, data, nome, equipe, finalizado_em }
 let ocorrenciasAtuais = []; // lista vinda do backend
 
 // ===== EQUIPE (select do turno) =====
-const turnoEquipe = document.getElementById('turnoEquipe');
+const turnoPeriodo = document.getElementById('turnoPeriodo');
+const turnoSalvo = sessionStorage.getItem('db_turno');
+if(turnoSalvo) turnoPeriodo.value = turnoSalvo;
+turnoPeriodo.addEventListener('change', ()=> sessionStorage.setItem('db_turno', turnoPeriodo.value));
+turnoPeriodo.addEventListener('change', ()=>{ if(turnoEquipe.value) abrirOuCarregarDiario(); });
 MODULOS; // no-op, mantém ordem de leitura
 if(typeof EQUIPES !== 'undefined'){
   EQUIPES.forEach(eq=>{
@@ -111,7 +121,7 @@ if(typeof EQUIPES !== 'undefined'){
 function preSelecionarEquipe(){
   if(typeof EQUIPES !== 'undefined' && EQUIPES.includes(usuarioEmpresa)){
     turnoEquipe.value = usuarioEmpresa;
-    abrirOuCarregarDiario();
+    if(turnoPeriodo.value) abrirOuCarregarDiario();
   }
 }
 
@@ -146,6 +156,13 @@ async function apiPostForm(path, formData){
   return res.json();
 }
 
+function equipeSemAcento(valor){
+  return (valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+}
+function nomeNormalizado(valor){
+  return equipeSemAcento(valor).replace(/\s+/g, ' ');
+}
+
 // ===== ABRIR / CARREGAR DIÁRIO DO DIA =====
 async function abrirOuCarregarDiario(trocarEquipe = false){
   const equipe = turnoEquipe.value;
@@ -154,12 +171,13 @@ async function abrirOuCarregarDiario(trocarEquipe = false){
     return;
   }
   try{
-    const resp = await apiGet('diario-atual/?nome=' + encodeURIComponent(usuarioLabel) + '&equipe=' + encodeURIComponent(equipe) + (trocarEquipe ? '&trocar_equipe=1' : ''));
+    const resp = await apiGet('diario-atual/?nome=' + encodeURIComponent(usuarioLabel) + '&equipe=' + encodeURIComponent(equipe) + '&turno=' + encodeURIComponent(turnoPeriodo.value) + (trocarEquipe ? '&trocar_equipe=1' : ''));
     diarioAtual = resp.diario;
     turnoEquipe.value = diarioAtual.equipe;
     const pendente = resp.pendente;
     document.getElementById('turnoData').textContent = formatDateBR(diarioAtual.data);
     document.getElementById('turnoNome').textContent = diarioAtual.nome;
+        if(diarioAtual.turno) turnoPeriodo.value = diarioAtual.turno;
     atualizarBadgeStatusDiario(diarioAtual);
     atualizarAvisoPendente(pendente, diarioAtual.data);
     await carregarOcorrencias();
@@ -218,16 +236,37 @@ async function carregarOcorrencias(){
   }
 }
 
+function atualizarTempoTotalTurno(){
+  const el = document.getElementById('tempoTotalTurno');
+  if(el) el.textContent = somarDuracao(ocorrenciasAtuais.map(oc => (oc.dados || {}).duracao), true);
+}
+
 function renderContagemModulos(){
   const wrap = document.getElementById('contagemModulosWrap');
-  wrap.innerHTML = MODULOS.map(m=>{
-    const count = ocorrenciasAtuais.filter(oc => oc.modulo === m.key).length;
+  const grade = 'display:grid;grid-template-columns:1fr 110px 90px;align-items:center;gap:8px;';
+  const cabecalho = `
+    <div class="activity-row" style="${grade}font-weight:600;opacity:.65;font-size:12px;text-transform:uppercase;letter-spacing:.04em;">
+      <span>Módulo</span>
+      <span style="text-align:right;">Quantidade</span>
+      <span style="text-align:right;">Duração</span>
+    </div>`;
+  const linhas = MODULOS.map(m=>{
+    const doModulo = ocorrenciasAtuais.filter(oc => oc.modulo === m.key);
+    const dur = somarDuracao(doModulo.map(oc => (oc.dados || {}).duracao));
     return `
-      <div class="activity-row">
+      <div class="activity-row" style="${grade}">
         <span>${m.label}</span>
-        <span class="ar-count">${count}</span>
+        <span class="ar-count" style="text-align:right;">${doModulo.length}</span>
+        <span class="ar-count" style="text-align:right;">${doModulo.length && dur !== '00:00' ? dur : '—'}</span>
       </div>`;
   }).join('');
+  atualizarTempoTotalTurno();
+  wrap.innerHTML = cabecalho + linhas;
+}
+
+function atualizarTempoTotalTurno(){
+  const el = document.getElementById('tempoTotalTurno');
+  if(el) el.textContent = somarDuracao(ocorrenciasAtuais.map(oc => (oc.dados || {}).duracao), true);
 }
 
 function renderCarrinho(){
@@ -272,7 +311,7 @@ function fecharModal(){
   modalCorpo.innerHTML = '';
   moduloAtualKey = null;
   coletarDadosAtual = null;
-  evidenciaArquivoAtual = null;
+  evidenciaDepoisArquivoAtual = null;
   document.body.style.overflow = '';
 }
 modalCancelar.addEventListener('click', fecharModal);
@@ -288,6 +327,10 @@ function abrirModalModulo(key){
   }
   if(diarioAtual.expirado){
     showToast('O turno deste diário já terminou. Finalize o diário pendente antes de adicionar novos registros.', true);
+    return;
+  }
+  if(!turnoPeriodo.value){
+    showToast('Selecione o turno (Diurno ou Noturno) antes de adicionar registros.', true);
     return;
   }
   const meta = MODULOS.find(m => m.key === key);
@@ -306,20 +349,37 @@ function abrirModalModulo(key){
   modal.classList.add('show');
 }
 
-modalConfirmar.addEventListener('click', async ()=>{
+modalConfirmar.addEventListener('click', async (e)=>{
+  e.preventDefault();
   if(!coletarDadosAtual) return;
   if(modalConfirmar.disabled) return;
-  modalConfirmar.disabled = true;
   const dados = coletarDadosAtual();
-  const modulo = moduloAtualKey;
   const arquivo = evidenciaArquivoAtual;
+  const arquivoDepois = evidenciaDepoisArquivoAtual;
+  if(moduloAtualKey === 'inspecao_mensal' && TIPOS_INSPECAO_ANTES_DEPOIS.includes(dados.tipoInspecao) && (!arquivo || !arquivoDepois)){
+    showToast('Envie a foto de antes e a foto de depois.', true);
+    modalConfirmar.disabled = false;
+    return;
+  }
+  if(moduloAtualKey === 'emergencia' && dados.eventoAmbiental && (!arquivo || !arquivoDepois)){
+    showToast('Envie a foto de antes e a foto de depois do evento ambiental.', true);
+    modalConfirmar.disabled = false;
+    return;
+  }
+  modalConfirmar.disabled = true;
+  const modulo = moduloAtualKey;
+  modalConfirmar.disabled = true;
+
   try{
     if(arquivo){
       const fd = new FormData();
       fd.append('diario_id', diarioAtual.id);
       fd.append('modulo', modulo);
       fd.append('dados', JSON.stringify(dados));
-      fd.append('evidencia', arquivo);
+      if(arquivo) fd.append('evidencia', arquivo);
+      if(arquivoDepois) fd.append('evidencia_depois', arquivoDepois);
+      if(arquivo) fd.append('evidencia', arquivo);
+      if(arquivoDepois) fd.append('evidencia_depois', arquivoDepois);
       await apiPostForm('ocorrencias/', fd);
     }else{
       await apiPost('ocorrencias/', {
@@ -382,12 +442,13 @@ function popularSelect(selectEl, opcoes){
 }
 
 let evidenciaArquivoAtual = null;
+let evidenciaDepoisArquivoAtual = null;
 
-function wireEvidencia(container, inputId, labelId){
+function wireEvidencia(container, inputId, labelId, aoArquivo = (f)=>{ evidenciaArquivoAtual = f; }){
   const input = container.querySelector('#' + inputId); // galeria (sem capture)
   const label = container.querySelector('#' + labelId);
   let nome = null;
-  evidenciaArquivoAtual = null;
+  aoArquivo(null);
   if(!input) return { get:()=>nome };
 
   const botaoGaleria = input.closest('label') || (label && label.closest('label')) || (label && label.parentElement);
@@ -445,7 +506,7 @@ function wireEvidencia(container, inputId, labelId){
 
   function escolher(file){
     nome = file.name;
-    evidenciaArquivoAtual = file;
+    aoArquivo(file);
     if(urlPrevia) URL.revokeObjectURL(urlPrevia);
     urlPrevia = URL.createObjectURL(file);
     miniatura.src = urlPrevia;
@@ -458,7 +519,7 @@ function wireEvidencia(container, inputId, labelId){
     input.value = '';
     cam.value = '';
     nome = null;
-    evidenciaArquivoAtual = null;
+    aoArquivo(null);
     if(urlPrevia){ URL.revokeObjectURL(urlPrevia); urlPrevia = null; }
     previa.style.display = 'none';
     linha.style.display = 'flex';
@@ -478,7 +539,9 @@ function wireEvidencia(container, inputId, labelId){
 function montarModulo(key, c){
   if(key === 'dds'){
     const ev = wireEvidencia(c, 'm-fDdsEvidencia', 'm-fDdsEvidenciaLabel');
+    const hor = wireHorario(c, 'm-fDdsInicio', 'm-fDdsTermino', 'm-fDdsDuracao');
     return ()=>({
+      ...hor(),
       tema: c.querySelector('#m-fDdsTema').value,
       evidenciaNome: ev.get()
     });
@@ -514,8 +577,10 @@ function montarModulo(key, c){
     const label = c.querySelector('#m-valRti');
     slider.addEventListener('input', ()=>{ label.textContent = slider.value + '%'; });
     const ev = wireEvidencia(c, 'm-fEvidenciaRonda', 'm-fEvidenciaRondaLabel');
+    const hor = wireHorario(c, 'm-fRondaInicio', 'm-fRondaTermino', 'm-fRondaDuracao');
 
     return ()=>({
+      ...hor(),
       rti: Number(slider.value),
       bombas: bombasState,
       evidenciaNome: ev.get(),
@@ -530,7 +595,9 @@ function montarModulo(key, c){
       c.querySelector('#m-vtrLocalWrap').style.display = mostrar ? 'block' : 'none';
     });
     const ev = wireEvidencia(c, 'm-fVtrEvidencia', 'm-fVtrEvidenciaLabel');
+    const hor = wireHorario(c, 'm-fVtrInicio', 'm-fVtrTermino', 'm-fVtrDuracao');
     return ()=>({
+      ...hor(),
       tag: c.querySelector('#m-fVtrTag').value,
       placa: c.querySelector('#m-fVtrPlaca').value,
       abastecimento: abastecimento.get(),
@@ -549,6 +616,14 @@ function montarModulo(key, c){
     const trauma = wireAlterBox(c, 'm-emerTraumaBox', v => v === 'Trauma');
     const aph = wireChipGroup(c, 'emerAph', v => trauma.toggle(v));
     const resgateStatus = wireChipGroup(c, 'emerResgateStatus');
+    wireEvidencia(c, 'm-fEmerEventoAntes', 'm-fEmerEventoAntesLabel', f => { evidenciaArquivoAtual = f; });
+    wireEvidencia(c, 'm-fEmerEventoDepois', 'm-fEmerEventoDepoisLabel', f => { evidenciaDepoisArquivoAtual = f; });
+    const selEvento = c.querySelector('#m-fEmerEventoAmbiental');
+    const blocoEvento = c.querySelector('#m-emerEventoFotosWrap');
+    const atualizarFotosEvento = ()=>{ blocoEvento.style.display = selEvento.value ? 'block' : 'none'; };
+    selEvento.addEventListener('change', atualizarFotosEvento);
+    atualizarFotosEvento();
+    const hor = wireHorario(c, 'm-fEmerChegada', 'm-fEmerSaida', 'm-fEmerDuracao');
 
     const resgateOutro = wireAlterBox(c, 'm-emerResgateOutroBox', v => v === 'Outro');
     c.querySelector('#m-fEmerResgateAnimal').addEventListener('change', e => resgateOutro.toggle(e.target.value));
@@ -560,6 +635,8 @@ function montarModulo(key, c){
     return ()=>({
       chegada: c.querySelector('#m-fEmerChegada').value,
       saida: c.querySelector('#m-fEmerSaida').value,
+      duracao: hor().duracao,
+      duracao: hor().duracao,
       local: c.querySelector('#m-fEmerLocal').value,
       aph: aph.get(),
       traumaMembro: c.querySelector('#m-fEmerTraumaMembro').value,
@@ -588,8 +665,10 @@ function montarModulo(key, c){
     });
     const alterado = wireAlterBox(c, 'm-avaliacaoAlteradoBox', v => v === 'Alterado');
     const status = wireChipGroup(c, 'avaliacaoStatus', v => alterado.toggle(v));
+    const hor = wireHorario(c, 'm-fAvaliacaoInicio', 'm-fAvaliacaoTermino', 'm-fAvaliacaoDuracao');
 
     return ()=>({
+      ...hor(),
       tipos: tiposState.slice(),
       local: c.querySelector('#m-fAvaliacaoLocal').value,
       status: status.get(),
@@ -599,20 +678,21 @@ function montarModulo(key, c){
 
   if(key === 'glp'){
     const acao = wireChipGroup(c, 'glpAcao');
+    const hor = wireHorario(c, 'm-fGlpInicio', 'm-fGlpTermino', 'm-fGlpDuracao');
     return ()=>({
       acao: acao.get(),
       tag: c.querySelector('#m-fGlpTag').value,
-      inicio: c.querySelector('#m-fGlpInicio').value,
-      termino: c.querySelector('#m-fGlpTermino').value
+      ...hor()
     });
   }
 
   if(key === 'fonte_radioativa'){
     const acao = wireChipGroup(c, 'fonteAcao');
+    const hor = wireHorario(c, 'm-fFonteInicio', 'm-fFonteTermino', 'm-fFonteDuracao');
     return ()=>({
       acao: acao.get(),
       tag: c.querySelector('#m-fFonteTag').value,
-      horario: c.querySelector('#m-fFonteHorario').value,
+      ...hor(),
       local: c.querySelector('#m-fFonteLocal').value
     });
   }
@@ -629,24 +709,36 @@ function montarModulo(key, c){
       depto.disabled = lista.length === 0;
     });
     const ev = wireEvidencia(c, 'm-fInspecaoEvidencia', 'm-fInspecaoEvidenciaLabel');
+    const evDepois = wireEvidencia(c, 'm-fInspecaoEvidenciaDepois', 'm-fInspecaoEvidenciaDepoisLabel',
+      f => { evidenciaDepoisArquivoAtual = f; });
+    const tipoSel = c.querySelector('#m-fInspecaoTipo');
+    const blocoDepois = c.querySelector('#m-inspecaoDepoisWrap');
+    const atualizarFotos = ()=>{
+      const exige = TIPOS_INSPECAO_ANTES_DEPOIS.includes(tipoSel.value);
+      blocoDepois.style.display = exige ? 'block' : 'none';
+      c.querySelector('#m-fInspecaoEvidenciaLabel').textContent =
+        exige ? 'Foto antes' : 'Tirar foto ou anexar da galeria';
+    };
+    tipoSel.addEventListener('change', atualizarFotos);
+    atualizarFotos();
+    const hor = wireHorario(c, 'm-fInspecaoInicio', 'm-fInspecaoTermino', 'm-fInspecaoDuracao');
     return ()=>({
       tipoInspecao: c.querySelector('#m-fInspecaoTipo').value,
       area: area.value,
       departamento: depto.value,
       localTexto: c.querySelector('#m-fInspecaoLocalTexto').value,
-      inicio: c.querySelector('#m-fInspecaoInicio').value,
-      termino: c.querySelector('#m-fInspecaoTermino').value,
+      ...hor(),
       comentario: c.querySelector('#m-fInspecaoComentario').value,
       evidenciaNome: ev.get()
     });
   }
 
   if(key === 'trabalho_quente'){
+    const hor = wireHorario(c, 'm-fTaqInicio', 'm-fTaqTermino', 'm-fTaqDuracao');
     return ()=>({
+      ...hor(),
       tag: c.querySelector('#m-fTaqTag').value,
-      local: c.querySelector('#m-fTaqLocal').value,
-      inicio: c.querySelector('#m-fTaqInicio').value,
-      termino: c.querySelector('#m-fTaqTermino').value
+      local: c.querySelector('#m-fTaqLocal').value
     });
   }
 
@@ -654,11 +746,11 @@ function montarModulo(key, c){
     const tipo = wireChipGroup(c, 'treinamentoTipo');
     c.querySelector('.status-toggle[data-group="treinamentoTipo"] .chip').click();
     const ev = wireEvidencia(c, 'm-fTreinamentoEvidencia', 'm-fTreinamentoEvidenciaLabel');
+    const hor = wireHorario(c, 'm-fTreinamentoInicio', 'm-fTreinamentoTermino', 'm-fTreinamentoDuracao');
     return ()=>({
       tipo: tipo.get(),
       tema: c.querySelector('#m-fTreinamentoTema').value,
-      inicio: c.querySelector('#m-fTreinamentoInicio').value,
-      termino: c.querySelector('#m-fTreinamentoTermino').value,
+      ...hor(),
       evidenciaNome: ev.get()
     });
   }
@@ -694,6 +786,7 @@ function montarModulo(key, c){
     const abt = wireChipGroup(c, 'abtStatus', v => abtDesc.toggle(v));
     const aarDesc = wireAlterBox(c, 'm-aarDescBox', v => v === 'Não Conformidade');
     const aar = wireChipGroup(c, 'aarStatus', v => aarDesc.toggle(v));
+    const hor = wireHorario(c, 'm-fCaminhoesInicio', 'm-fCaminhoesTermino', 'm-fCaminhoesDuracao');
 
     const aguaSlider = c.querySelector('#m-fCcAgua');
     const aguaLabel = c.querySelector('#m-valCcAgua');
@@ -706,6 +799,7 @@ function montarModulo(key, c){
     aarCombSlider.addEventListener('input', ()=>{ aarCombLabel.textContent = aarCombSlider.value + '%'; });
 
     return ()=>({
+      ...hor(),
       abt: abt.get(),
       abtDesc: c.querySelector('#m-fAbtDesc').value,
       agua: Number(aguaSlider.value),
@@ -720,8 +814,42 @@ function montarModulo(key, c){
 }
 
 // ===== FINALIZAR DIÁRIO =====
-document.getElementById('btnFinalizarDiario').addEventListener('click', async ()=>{
-  if(!diarioAtual || diarioAtual.finalizado_em) return;if(!diarioAtual){
+let finalizandoDiario = false;
+const btnFinalizarDiario = document.getElementById('btnFinalizarDiario');
+
+function popularDuplaEquipes(){
+  const sel = document.getElementById('duplaEquipeSelect');
+  const equipes = [...new Set(STAFF.map(p => p.empresa))]
+    .filter(e => !['ADM', 'GESTAO'].includes(equipeSemAcento(e)))
+    .sort();
+  sel.innerHTML = '<option value="">Selecione</option>' +
+    equipes.map(e => `<option value="${painelEsc(e)}">${painelEsc(e)}</option>`).join('');
+  document.getElementById('duplaSelect').innerHTML = '<option value="">Selecione a equipe primeiro</option>';
+}
+document.getElementById('duplaEquipeSelect').addEventListener('change', ()=>{
+  const eq = document.getElementById('duplaEquipeSelect').value;
+  const sel = document.getElementById('duplaSelect');
+  const pessoas = eq
+    ? STAFF.filter(p => p.empresa === eq && nomeNormalizado(p.nome) !== nomeNormalizado(usuario))
+    : [];
+  sel.innerHTML = '<option value="">Selecione</option>' +
+    pessoas.map(p => `<option value="${painelEsc(p.nome)}">${painelEsc(p.nome)}</option>`).join('');
+});
+
+function abrirModalDupla(){
+  document.getElementById('duplaSelectWrap').style.display = 'none';
+  document.getElementById('duplaNao').classList.add('selected');
+  document.getElementById('duplaSim').classList.remove('selected');
+  popularDuplaEquipes();
+  document.getElementById('modalDupla').style.display = 'flex';
+}
+function fecharModalDupla(){
+  document.getElementById('modalDupla').style.display = 'none';
+}
+
+btnFinalizarDiario.addEventListener('click', ()=>{
+  if(finalizandoDiario) return;
+  if(!diarioAtual){
     showToast('Nenhum diário aberto. Selecione a equipe do turno.', true);
     return;
   }
@@ -729,17 +857,60 @@ document.getElementById('btnFinalizarDiario').addEventListener('click', async ()
     showToast('Este diário já foi finalizado.', true);
     return;
   }
-  if(!confirm('Finalizar este diário? Não será possível adicionar novos registros depois.')) return;
+  if(!turnoPeriodo.value){
+    showToast('Selecione o turno (Diurno ou Noturno) antes de finalizar.', true);
+    return;
+  }
+  abrirModalDupla();
+});
+
+document.getElementById('duplaNao').addEventListener('click', ()=>{
+  document.getElementById('duplaNao').classList.add('selected');
+  document.getElementById('duplaSim').classList.remove('selected');
+  document.getElementById('duplaSelectWrap').style.display = 'none';
+});
+document.getElementById('duplaSim').addEventListener('click', ()=>{
+  document.getElementById('duplaSim').classList.add('selected');
+  document.getElementById('duplaNao').classList.remove('selected');
+  document.getElementById('duplaSelectWrap').style.display = 'block';
+});
+document.getElementById('duplaCancelar').addEventListener('click', fecharModalDupla);
+
+document.getElementById('duplaConfirmar').addEventListener('click', async ()=>{
+  const emDupla = document.getElementById('duplaSim').classList.contains('selected');
+  const dupla = emDupla ? document.getElementById('duplaSelect').value : '';
+  if(emDupla && !dupla){
+    showToast('Escolha o colaborador da dupla.', true);
+    return;
+  }
+  fecharModalDupla();
+  await finalizarDiario(dupla);
+});
+
+async function finalizarDiario(dupla){
+  if(finalizandoDiario) return;
+  finalizandoDiario = true;
+  btnFinalizarDiario.disabled = true;
+  const textoOriginal = btnFinalizarDiario.textContent;
+  btnFinalizarDiario.textContent = 'Finalizando...';
+  const avisoDemora = setTimeout(()=>mostrarCarregando('Finalizando diário...'), 500);
   try{
-    const resp = await apiPost('diario/' + diarioAtual.id + '/finalizar/', {});
+    const resp = await apiPost('diario/' + diarioAtual.id + '/finalizar/', { dupla: dupla });
     diarioAtual = resp.diario;
     turnoEquipe.value = diarioAtual.equipe;
     atualizarBadgeStatusDiario(diarioAtual);
     showToast('Diário finalizado com sucesso.');
   }catch(err){
     showToast('Erro ao finalizar: ' + err.message, true);
+  }finally{
+    clearTimeout(avisoDemora);
+    esconderCarregando();
+    finalizandoDiario = false;
+    btnFinalizarDiario.textContent = textoOriginal;
+    if(diarioAtual) atualizarBadgeStatusDiario(diarioAtual);
+    else btnFinalizarDiario.disabled = false;
   }
-});
+}
 
 // ===== NAVEGAÇÃO ENTRE VIEWS =====
 const views = { painel:'view-painel', novo:'view-novo', historico:'view-historico' };
@@ -750,12 +921,19 @@ const titles = {
 };
 
 function goTo(view){
+  if(!VIEWS_PERMITIDAS.includes(view)) view = VIEWS_PERMITIDAS[0];
   Object.values(views).forEach(id => document.getElementById(id).classList.remove('active'));
   document.getElementById(views[view]).classList.add('active');
   document.querySelectorAll('.nav-item[data-view]').forEach(b=>b.classList.remove('active'));
   document.querySelectorAll('.nav-item[data-view="'+view+'"]').forEach(b=>b.classList.add('active'));
   document.getElementById('pageTitle').textContent = titles[view][0];
-  document.getElementById('pageSubtitle').textContent = titles[view][1];
+  const sub = document.getElementById('pageSubtitle');
+  if(view === 'novo'){
+        sub.innerHTML = painelEsc(titles[view][1]) +
+      '<br><span style="display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:6px 16px;border-radius:8px;background:var(--tint-amber-bg, rgba(255,140,60,.15));border-left:3px solid var(--tint-amber-text, #ff9a4d);font-size:18px;font-weight:700;">Duração do bombeiro em atividade: <b id="tempoTotalTurno" style="font-variant-numeric:tabular-nums;">00:00:00</b></span>';
+  }else{
+    sub.textContent = titles[view][1];
+  }
   if(view === 'novo') abrirOuCarregarDiario();
   if(view === 'historico') carregarHistorico();
   if(view === 'painel') iniciarPainel();
@@ -769,7 +947,7 @@ let diariosHistorico = [];
 
 async function carregarHistorico(){
   try{
-    const resp = await apiGet('diarios/');
+    const resp = await apiGet('diarios/?nome=' + encodeURIComponent(usuario) + '&equipe=' + encodeURIComponent(usuarioEmpresa));
     diariosHistorico = resp.diarios;
     renderHistorico();
   }catch(err){
@@ -803,14 +981,39 @@ function bombasComAtencaoDoDiario(diario){
   return count;
 }
 
+function duracaoEmSegundos(txt){
+  if(!txt) return 0;
+  const partes = String(txt).split(':').map(Number);
+  if(partes.some(isNaN)) return 0;
+  const [h=0, m=0, s=0] = partes;
+  return h*3600 + m*60 + s;
+}
+
+function formatarDuracao(seg, comSegundos=false){
+  const h = Math.floor(seg/3600), m = Math.floor((seg%3600)/60), s = seg%60;
+  const base = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+  return comSegundos ? base + ':' + String(s).padStart(2,'0') : base;
+}
+
+function somarDuracao(lista, comSegundos=false){
+  return formatarDuracao(lista.reduce((t,x)=>t+duracaoEmSegundos(x),0), comSegundos);
+}
+
 function atividadesDoDiario(diario){
   const contagem = {};
+  const duracoes = {};
   diario.ocorrencias.forEach(o=>{
     contagem[o.modulo] = (contagem[o.modulo] || 0) + 1;
+    (duracoes[o.modulo] = duracoes[o.modulo] || []).push((o.dados || {}).duracao);
   });
   return MODULOS
     .filter(m => contagem[m.key])
-    .map(m => m.label + (contagem[m.key] > 1 ? ' ×' + contagem[m.key] : ''));
+    .map(m => {
+      const qtd = contagem[m.key] > 1 ? ' ×' + contagem[m.key] : '';
+      const total = somarDuracao(duracoes[m.key], true);
+      const dur = total !== '00:00' ? ' · ' + total : '';
+      return m.label + qtd + dur;
+    });
 }
 
 function renderHistorico(){
@@ -824,24 +1027,30 @@ function renderHistorico(){
   }
   empty.style.display = 'none';
 
+  const diariosExibidos = [];
   diariosHistorico.forEach(d=>{
-    const totalColetivo = rondasColetivasDoDia(d.data);
+    diariosExibidos.push({ d, comoDupla: false });
+    if(ehGestao && d.dupla) diariosExibidos.push({ d, comoDupla: true });
+  });
+  diariosExibidos.forEach(({ d, comoDupla })=>{
+    const totalColetivo = (d.rondas_dia !== undefined) ? d.rondas_dia : rondasColetivasDoDia(d.data);
     const rondaClasse = totalColetivo >= 3 ? 'badge-ok' : 'badge-warn';
     const atividades = atividadesDoDiario(d);
-
+    const emDupla = !!d.dupla;
+    const nomeExibido = comoDupla ? d.dupla : ((emDupla && nomeNormalizado(d.dupla) === nomeNormalizado(usuario)) ? usuario : d.nome);
     body.insertAdjacentHTML('beforeend', `
       <tr>
         <td>${formatDateBR(d.data)}</td>
-        <td>${painelEsc(d.nome)}</td>
+        <td>${painelEsc(nomeExibido)}${emDupla ? (ehGestao ? ' <span class="badge badge-ok">Em dupla: ' + painelEsc(comoDupla ? d.nome : d.dupla) + '</span>' : ' <span class="badge badge-ok">Em dupla</span>') : ''}</td>
         <td>${painelEsc(d.equipe)}</td>
         <td><span class="badge ${rondaClasse}">${totalColetivo}/3</span></td>
         <td>${rtiMedioDoDiario(d)}%</td>
         <td>${bombasComAtencaoDoDiario(d)}</td>
         <td>${atividades.join(', ') || '—'}</td>
-        <td><button type="button" class="expand-toggle" data-expand-id="${d.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button></td>
+        <td><button type="button" class="expand-toggle" data-expand-id="${d.id}${comoDupla ? '_d' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button></td>
         <td><button type="button" class="row-delete" title="Excluir diário" onclick="excluirDiarioHistorico(${d.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0l-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6h16z"/></svg></button></td>
       </tr>
-      <tr class="detail-row" id="detailRow_${d.id}">
+      <tr class="detail-row" id="detailRow_${d.id}${comoDupla ? '_d' : ''}">
         <td colspan="9"><div class="detail-wrap">${renderDetalheOcorrencias(d)}</div></td>
       </tr>
     `);
@@ -927,6 +1136,7 @@ function renderDetalheOcorrencias(diario){
   if(!diario.ocorrencias.length){
     return '<p class="detail-empty">Nenhum módulo registrado neste diário.</p>';
   }
+
   const cards = diario.ocorrencias.map(o=>{
     const linhas = [];
     Object.entries(o.dados).forEach(([k, v])=>{
@@ -944,6 +1154,11 @@ function renderDetalheOcorrencias(diario){
     if(urlEv){
       const urlSegura = painelEsc(urlEv);
       linhas.push('<div class="dm-row"><a href="' + urlSegura + '" target="_blank" rel="noopener"><img class="dm-thumb" src="' + urlSegura + '" alt="Evidência" loading="lazy"></a></div>');
+    }
+    const urlEvDepois = urlEvidencia(o.evidencia_depois_url);
+    if(urlEvDepois){
+      const u = painelEsc(urlEvDepois);
+      linhas.push('<div class="dm-row"><b>Depois:</b> <a href="' + u + '" target="_blank" rel="noopener"><img class="dm-thumb" src="' + u + '" alt="Evidência depois" loading="lazy"></a></div>');
     }
     return '<div class="detail-mod"><h4>' + painelEsc(o.modulo_label) + ' · ' + formatarHoraCurta(o.criado_em) + '</h4>' + (linhas.join('') || '<div class="dm-row">—</div>') + '</div>';
   }).join('');
@@ -972,7 +1187,7 @@ const PAINEL_MODULOS = [
   {key:'avaliacao', rotulo:'Avaliação', icone:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 13l2 2 4-4"/>'},
   {key:'glp', rotulo:'Batedor GLP', icone:'<path d="M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>'},
   {key:'fonte_radioativa', rotulo:'Fonte radioativa', icone:'<circle cx="12" cy="12" r="2"/><path d="M12 3a9 9 0 019 9M12 3a9 9 0 00-9 9M12 21a9 9 0 009-9M12 21a9 9 0 01-9-9"/>'},
-  {key:'inspecao_mensal', rotulo:'Inspeção mensal', icone:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'},
+  {key:'inspecao_mensal', rotulo:'Inspeção', icone:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'},
   {key:'trabalho_quente', rotulo:'Trab. a quente', icone:'<path d="M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z"/>'},
   {key:'treinamento', rotulo:'Treinamento', icone:'<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"/>'},
   {key:'simulado', rotulo:'Simulado', icone:'<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>'},
@@ -1209,3 +1424,53 @@ document.getElementById('graficoEquipes').addEventListener('click', e=>{
 goTo('novo');
 
 preSelecionarEquipe();
+
+function wireHorario(c, idInicio, idTermino, idDuracao){
+  const ini = c.querySelector('#' + idInicio);
+  const fim = c.querySelector('#' + idTermino);
+  const dur = c.querySelector('#' + idDuracao);
+  const calcular = ()=>{
+    if(!ini.value || !fim.value){ dur.value = ''; return; }
+    const [h1, m1] = ini.value.split(':').map(Number);
+    const [h2, m2] = fim.value.split(':').map(Number);
+    let min = (h2 * 60 + m2) - (h1 * 60 + m1);
+    if(min < 0) min += 24 * 60; // passou da meia-noite
+    dur.value = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+  };
+  ini.addEventListener('input', calcular);
+  fim.addEventListener('input', calcular);
+  return {
+    dados: ()=>({ inicio: ini.value, termino: fim.value, duracao: dur.value }),
+    erro: ()=> !fim.value ? 'Informe o horário de término.' : null
+  };
+}
+function wireHorario(c, idInicio, idTermino, idDuracao){
+  const ini = c.querySelector('#' + idInicio);
+  const fim = c.querySelector('#' + idTermino);
+  const dur = c.querySelector('#' + idDuracao);
+  const calcular = ()=>{
+    if(!ini.value || !fim.value){ dur.value = ''; return; }
+    const [h1, m1] = ini.value.split(':').map(Number);
+    const [h2, m2] = fim.value.split(':').map(Number);
+    let min = (h2 * 60 + m2) - (h1 * 60 + m1);
+    if(min < 0) min += 24 * 60; // passou da meia-noite
+    dur.value = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+  };
+  ini.addEventListener('input', calcular);
+  fim.addEventListener('input', calcular);
+  return ()=>({ inicio: ini.value, termino: fim.value, duracao: dur.value });
+}
+function mostrarCarregando(texto = 'Finalizando diário...'){
+  if(document.getElementById('carregandoOverlay')) return;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="carregandoOverlay" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);color:#fff;font-weight:600;">
+      <div style="width:42px;height:42px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;animation:carregandoGiro .8s linear infinite;"></div>
+      <span>${painelEsc(texto)}</span>
+      <style>@keyframes carregandoGiro{to{transform:rotate(360deg)}}</style>
+    </div>`);
+}
+
+function esconderCarregando(){
+  const el = document.getElementById('carregandoOverlay');
+  if(el) el.remove();
+}

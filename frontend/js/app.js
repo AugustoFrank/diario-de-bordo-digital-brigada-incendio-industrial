@@ -162,6 +162,9 @@ function equipeSemAcento(valor){
 function nomeNormalizado(valor){
   return equipeSemAcento(valor).replace(/\s+/g, ' ');
 }
+function nomeBonito(valor){
+  return String(valor || '').trim().split(/\s+/).map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(' ');
+}
 
 // ===== ABRIR / CARREGAR DIÁRIO DO DIA =====
 async function abrirOuCarregarDiario(trocarEquipe = false){
@@ -238,7 +241,7 @@ async function carregarOcorrencias(){
 
 function atualizarTempoTotalTurno(){
   const el = document.getElementById('tempoTotalTurno');
-  if(el) el.textContent = somarDuracao(ocorrenciasAtuais.map(oc => (oc.dados || {}).duracao), true);
+  if(el) el.textContent = somarDuracao(ocorrenciasAtuais.map(oc => (oc.dados || {}).duracao));
 }
 
 function renderContagemModulos(){
@@ -266,7 +269,7 @@ function renderContagemModulos(){
 
 function atualizarTempoTotalTurno(){
   const el = document.getElementById('tempoTotalTurno');
-  if(el) el.textContent = somarDuracao(ocorrenciasAtuais.map(oc => (oc.dados || {}).duracao), true);
+  if(el) el.textContent = somarDuracao(ocorrenciasAtuais.map(oc => (oc.dados || {}).duracao));
 }
 
 function renderCarrinho(){
@@ -995,6 +998,14 @@ function formatarDuracao(seg, comSegundos=false){
   return comSegundos ? base + ':' + String(s).padStart(2,'0') : base;
 }
 
+function duracaoHumana(seg){
+  const h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60);
+  const partes = [];
+  if(h) partes.push(h + (h === 1 ? ' hora' : ' horas'));
+  if(m || !h) partes.push(m + (m === 1 ? ' minuto' : ' minutos'));
+  return partes.join(' e ');
+}
+
 function somarDuracao(lista, comSegundos=false){
   return formatarDuracao(lista.reduce((t,x)=>t+duracaoEmSegundos(x),0), comSegundos);
 }
@@ -1016,19 +1027,29 @@ function atividadesDoDiario(diario){
     });
 }
 
+['historicoFiltroData','historicoFiltroNome'].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener('input', renderHistorico); });
+ document.getElementById('historicoLimparFiltros').addEventListener('click', ()=>{ document.getElementById('historicoFiltroData').value=''; document.getElementById('historicoFiltroNome').value=''; renderHistorico(); });
+if(!ehGestao){ const campoNome = document.getElementById('historicoFiltroNome'); if(campoNome) campoNome.closest('div').style.display = 'none'; }
+
 function renderHistorico(){
   const body = document.getElementById('historicoBody');
   const empty = document.getElementById('historicoEmpty');
   body.innerHTML = '';
 
-  if(!diariosHistorico.length){
+  const filtroData = (document.getElementById('historicoFiltroData') || {}).value || '';
+  const filtroNome = ((document.getElementById('historicoFiltroNome') || {}).value || '').trim();
+  const listaFiltrada = diariosHistorico.filter(d =>
+    (!filtroData || d.data === filtroData) &&
+    (!filtroNome || nomeNormalizado(d.nome).includes(nomeNormalizado(filtroNome)) || nomeNormalizado(d.dupla).includes(nomeNormalizado(filtroNome)))
+  );
+  if(!listaFiltrada.length){
     empty.style.display = 'block';
     return;
   }
   empty.style.display = 'none';
 
   const diariosExibidos = [];
-  diariosHistorico.forEach(d=>{
+  listaFiltrada.forEach(d=>{
     diariosExibidos.push({ d, comoDupla: false });
     if(ehGestao && d.dupla) diariosExibidos.push({ d, comoDupla: true });
   });
@@ -1041,17 +1062,16 @@ function renderHistorico(){
     body.insertAdjacentHTML('beforeend', `
       <tr>
         <td>${formatDateBR(d.data)}</td>
-        <td>${painelEsc(nomeExibido)}${emDupla ? (ehGestao ? ' <span class="badge badge-ok">Em dupla: ' + painelEsc(comoDupla ? d.nome : d.dupla) + '</span>' : ' <span class="badge badge-ok">Em dupla</span>') : ''}</td>
+        <td>${painelEsc(nomeBonito(nomeExibido))}${emDupla ? (ehGestao ? ' <span class="badge badge-ok">Em dupla: ' + painelEsc(nomeBonito(comoDupla ? d.nome : d.dupla)) + '</span>' : ' <span class="badge badge-ok">Em dupla</span>') : ''}</td>
         <td>${painelEsc(d.equipe)}</td>
-        <td><span class="badge ${rondaClasse}">${totalColetivo}/3</span></td>
-        <td>${rtiMedioDoDiario(d)}%</td>
+        <td style="text-align:center">${somarDuracao(d.ocorrencias.map(o => (o.dados || {}).duracao))}</td>
         <td>${bombasComAtencaoDoDiario(d)}</td>
         <td>${atividades.join(', ') || '—'}</td>
         <td><button type="button" class="expand-toggle" data-expand-id="${d.id}${comoDupla ? '_d' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button></td>
         <td><button type="button" class="row-delete" title="Excluir diário" onclick="excluirDiarioHistorico(${d.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0l-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6h16z"/></svg></button></td>
       </tr>
       <tr class="detail-row" id="detailRow_${d.id}${comoDupla ? '_d' : ''}">
-        <td colspan="9"><div class="detail-wrap">${renderDetalheOcorrencias(d)}</div></td>
+        <td colspan="8"><div class="detail-wrap">${renderDetalheOcorrencias(d)}</div></td>
       </tr>
     `);
   });

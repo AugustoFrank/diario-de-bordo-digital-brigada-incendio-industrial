@@ -777,11 +777,11 @@
       <div class="card">
         <h2>Diários registrados</h2>
         <p class="card-sub">Todos os lançamentos ficam disponíveis para consulta e auditoria</p>
-        <div class="table-wrap">
+        <div id="historicoFiltros" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:14px 0;"><div><span class="field-label">Data</span><input type="date" id="historicoFiltroData"></div><div style="flex:1;min-width:220px;"><span class="field-label">Pesquisar por nome</span><input type="text" id="historicoFiltroNome" placeholder="Nome do colaborador"></div><button type="button" class="btn" id="historicoLimparFiltros">Limpar</button></div><div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Data</th><th>Colaborador</th><th>Equipe</th><th>Rondas</th><th>R.T.I médio</th><th>Bombas c/ atenção</th><th>Atividades</th><th></th><th></th>
+                <th>Data</th><th>Colaborador</th><th>Equipe</th><th style="text-align:center">Duração do bombeiro em atividade</th><th>Bombas c/ atenção</th><th>Atividades</th><th></th><th></th>
               </tr>
             </thead>
             <tbody id="historicoBody"></tbody>
